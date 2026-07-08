@@ -1,7 +1,13 @@
+import 'dart:convert';
+
 import 'package:avatar_glow/avatar_glow.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:speech_to_text/speech_to_text.dart';
+
 import 'camera_translation_page.dart';
+import 'video_page.dart';
+
 
 class MyConverterState extends StatefulWidget {
   const MyConverterState({super.key});
@@ -32,6 +38,87 @@ class _MyConverterStateState extends State<MyConverterState> {
      
    });
   }
+  // إرسال النص إلى Webhook في n8n
+Future<void> sendToN8N(String speechText) async {
+
+  // طباعة النص الذي تم التعرف عليه من الميكروفون
+  print("Speech Text = $speechText");
+
+  // رابط الـ Webhook
+  final url = Uri.parse(
+    'http://10.0.2.2:5678/webhook-test/speech',
+  );
+
+  try {
+
+    // إرسال طلب POST إلى n8n
+    final response = await http.post(
+      url,
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: jsonEncode({
+        "text": speechText,
+      }),
+    );
+
+    // -----------------------------
+    // طباعة معلومات الاستجابة للتأكد منها
+    // -----------------------------
+    print("Status Code: ${response.statusCode}");
+    print("Headers: ${response.headers}");
+    print("Body >>> ${response.body} <<<");
+
+    // إذا لم يكن الطلب ناجحاً
+    if (response.statusCode != 200) {
+      print("Request Failed");
+      return;
+    }
+
+    // --------------------------------------------
+    // تحويل JSON القادم من الـ Webhook إلى List
+    // لأن الريسبونس عبارة عن:
+    //
+    // [
+    //   {
+    //     "id":4,
+    //     "word":"yes",
+    //     "video_url":"....."
+    //   }
+    // ]
+    // --------------------------------------------
+    final List data = jsonDecode(response.body);
+
+    print(data);
+
+    // التأكد أن القائمة ليست فارغة
+    if (data.isEmpty) {
+      print("No Data Returned");
+      return;
+    }
+
+    // استخراج رابط الفيديو
+    String videoUrl = data[0]["video_url"];
+
+    print("Video URL = $videoUrl");
+
+    // الانتقال إلى صفحة الفيديو مع إرسال الرابط
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VideoPage(
+          videoUrl: videoUrl,
+        ),
+      ),
+    );
+
+  } catch (e) {
+
+    // في حال حدوث أي خطأ
+    print("Error : $e");
+
+  }
+}
   @override
   Widget build(BuildContext context) {
     return Scaffold(
